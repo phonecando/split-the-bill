@@ -19,6 +19,11 @@ class EvenTest(unittest.TestCase):
             with self.subTest(total=total, people=people):
                 self.assertEqual(sum(even(total, people)), round(total * 100))
 
+    def test_the_odd_cent_is_paid(self):
+        # Issue #1: $100 between 3 used to come out as three times $33.33.
+        self.assertEqual(even(100, 3), [3334, 3333, 3333])
+        self.assertEqual(even(0.05, 2), [3, 2])
+
     def test_nobody_pays(self):
         with self.assertRaises(ValueError):
             even(50, 0)
@@ -42,6 +47,16 @@ class ItemsTest(unittest.TestCase):
         for tax, tip in [(0, 0), (8.25, 0), (8.25, 18)]:
             with self.subTest(tax=tax, tip=tip):
                 self.assertEqual(sum(by_items(items, 3, tax, tip)), bill_total(items, tax, tip))
+
+    def test_shared_starter_with_tax_and_tip_adds_up(self):
+        # Issue #1: a shared starter with tax and tip used to leave the bill short.
+        items = [(30, []), (12.5, [0]), (9.99, [1])]
+        shares = by_items(items, 3, 8.25, 18)
+        self.assertEqual(sum(shares), bill_total(items, 8.25, 18))
+        self.assertEqual(shares, [2841, 2524, 1262])
+
+    def test_people_who_had_nothing_pay_nothing(self):
+        self.assertEqual(by_items([(30, [0, 1]), (10, [0])], 3, 8.25, 18)[2], 0)
 
     def test_unknown_eater(self):
         with self.assertRaises(ValueError):

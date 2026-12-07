@@ -12,8 +12,7 @@ def even(total, people, tax_percent=0, tip_percent=0):
     """Split a bill evenly: each person's share."""
     _check_people(people)
     bill = with_extras(to_cents(total), tax_percent, tip_percent)
-    share = round(bill / people)
-    return [share] * people
+    return _spread(bill, [1] * people)
 
 
 def bill_total(items, tax_percent=0, tip_percent=0):
@@ -35,10 +34,33 @@ def by_items(items, people, tax_percent=0, tip_percent=0):
         for who in eaters:
             if not 0 <= who < people:
                 raise ValueError(f"nobody is person {who}")
-        each = round(to_cents(price) / len(eaters))
-        for who in eaters:
-            subtotals[who] += each
-    return [with_extras(s, tax_percent, tip_percent) for s in subtotals]
+        for who, cents in zip(eaters, _spread(to_cents(price), [1] * len(eaters))):
+            subtotals[who] += cents
+    subtotal = sum(subtotals)
+    tax = _spread(percent_of(subtotal, tax_percent), subtotals)
+    tip = _spread(percent_of(subtotal, tip_percent), subtotals)
+    return [s + t + p for s, t, p in zip(subtotals, tax, tip)]
+
+
+def _spread(amount, weights):
+    """Split amount cents in proportion to weights, losing no cent.
+
+    Each share gets its rounded-down part and the leftover cents go to the
+    largest remainders, so the shares always add up to amount.
+    """
+    if amount == 0:
+        return [0] * len(weights)
+    total = sum(weights)
+    if total == 0:  # nothing to weigh by: share alike
+        weights, total = [1] * len(weights), len(weights)
+    shares = [amount * weight // total for weight in weights]
+    leftovers = sorted(
+        range(len(weights)),
+        key=lambda who: (-(amount * weights[who] % total), who),
+    )
+    for who in leftovers[: amount - sum(shares)]:
+        shares[who] += 1
+    return shares
 
 
 def _check_people(people):
