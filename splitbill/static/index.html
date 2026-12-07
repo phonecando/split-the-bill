@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Split the bill</title>
+<style>
+  body { font: 18px/1.4 system-ui, sans-serif; max-width: 26rem; margin: 2rem auto; padding: 0 1rem; }
+  label { display: flex; justify-content: space-between; margin: .5rem 0; }
+  input { width: 7rem; font: inherit; }
+  button { font: inherit; width: 100%; padding: .6rem; margin-top: .5rem; }
+  ol { padding-left: 1.5rem; }
+  .ok { color: #137333; }
+  .off { color: #c5221f; }
+</style>
+</head>
+<body>
+<h1>Split the bill</h1>
+<form id="form">
+  <label>Total ($) <input name="total" type="number" step="0.01" value="100" required></label>
+  <label>People <input name="people" type="number" min="1" value="3" required></label>
+  <label>Tax (%) <input name="tax" type="number" step="0.01" value="0"></label>
+  <label>Tip (%) <input name="tip" type="number" step="0.01" value="0"></label>
+  <button>Split</button>
+</form>
+<div id="result"></div>
+<script>
+const form = document.getElementById('form');
+const result = document.getElementById('result');
+
+// /?total=100&people=3 fills the form and splits right away.
+const given = new URLSearchParams(location.search);
+for (const [name, value] of given) if (form.elements[name]) form.elements[name].value = value;
+
+async function split() {
+  const query = new URLSearchParams(new FormData(form));
+  const reply = await (await fetch('/api/split?' + query)).json();
+  if (reply.error) { result.textContent = reply.error; return; }
+  const sum = reply.shares_cents.reduce((a, b) => a + b, 0);
+  const diff = sum - reply.bill_cents;
+  const check = diff === 0
+    ? `<p class="ok">Adds up to ${reply.bill} ✓</p>`
+    : `<p class="off">Adds up to ${dollars(sum)}: ${Math.abs(diff)}¢ ${diff < 0 ? 'short' : 'over'} ✗</p>`;
+  result.innerHTML = `<p>Bill: <b>${reply.bill}</b></p><ol>` +
+    reply.shares.map((s) => `<li>${s}</li>`).join('') + '</ol>' + check;
+}
+
+function dollars(cents) {
+  return '$' + (cents / 100).toFixed(2);
+}
+
+form.addEventListener('submit', (e) => { e.preventDefault(); split(); });
+if (given.has('total')) split();
+</script>
+</body>
+</html>
